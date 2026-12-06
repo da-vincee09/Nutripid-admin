@@ -75,7 +75,7 @@ export default function LoginPage() {
               title={showPassword ? 'Hide password' : 'Show password'}
               className="absolute inset-y-0 right-0 flex items-center px-3 text-muted hover:text-ink"
             >
-              <Icon name={showPassword ? 'eyeOff' : 'eye'} className="size-[18px]" />
+              <Icon name={showPassword ? 'eyeOff' : 'eye'} className="size-4.5" />
             </button>
           </div>
         </label>
