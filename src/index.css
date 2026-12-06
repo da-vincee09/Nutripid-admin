@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+/* Dark mode is switched by a "dark" class on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface: #fffdf8;
+  --card: #ffffff;
+  --field: #ffffff;
+  --ink: #1f2937;
+  --muted: #6b7280;
+}
+
+.dark {
+  --surface: #111111;
+  --card: #1c1c1c;
+  --field: #252525;
+  --ink: #f9fafb;
+  --muted: #9ca3af;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+}
+
+@theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #c8500e; /* burnt orange */
+  --color-brand-light: #f97316;
+  --color-olive: #7a7a2e;
+  --color-money: #16a34a;
+  --color-cream: #f5e8d3;
+  --color-danger: #dc2626;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+}
