@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/auth-context'
+import Icon from '@/components/Icon'
 import LoadingScreen from '@/components/LoadingScreen'
 
 const inputClass =
@@ -11,6 +12,7 @@ export default function LoginPage() {
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -38,7 +40,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-surface p-6">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-xl bg-card p-8 shadow-sm"
+        className="w-full max-w-sm rounded-xl border border-muted/20 bg-card p-8"
       >
         <h1 className="text-2xl font-semibold text-brand">Nutripid Admin</h1>
         <p className="mt-1 text-sm text-muted">Sign in to manage meals and ingredients.</p>
@@ -57,14 +59,25 @@ export default function LoginPage() {
 
         <label className="mt-4 block text-sm font-medium text-ink">
           Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-            className={inputClass}
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+              className={`${inputClass} pr-10`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-muted hover:text-ink"
+            >
+              <Icon name={showPassword ? 'eyeOff' : 'eye'} className="size-[18px]" />
+            </button>
+          </div>
         </label>
 
         {error && <p className="mt-4 text-sm text-danger">{error}</p>}
