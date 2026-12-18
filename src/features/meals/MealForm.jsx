@@ -102,6 +102,9 @@ export default function MealForm({ meal, submitting, serverError, onSubmit, onCa
   const [estimatedCost, setEstimatedCost] = useState(
     meal ? String(Number(meal.estimated_cost)) : '',
   )
+  const [costOfFoodUsed, setCostOfFoodUsed] = useState(
+    meal?.cost_of_food_used != null ? String(Number(meal.cost_of_food_used)) : '',
+  )
   const [cookingTime, setCookingTime] = useState(meal ? String(meal.cooking_time) : '')
   const [difficulty, setDifficulty] = useState(meal?.difficulty ?? DIFFICULTIES[0])
   const [servings, setServings] = useState(meal ? String(meal.servings) : '1')
@@ -145,6 +148,13 @@ export default function MealForm({ meal, submitting, serverError, onSubmit, onCa
     const e = {}
     if (!name.trim()) e.name = 'Required'
     if (!(Number(estimatedCost) > 0)) e.estimatedCost = 'Enter a cost above 0'
+    if (costOfFoodUsed !== '') {
+      if (!(Number(costOfFoodUsed) > 0)) {
+        e.costOfFoodUsed = 'Enter a cost above 0, or leave it empty'
+      } else if (Number(costOfFoodUsed) > Number(estimatedCost)) {
+        e.costOfFoodUsed = 'Cannot be more than the cost to buy'
+      }
+    }
     if (!isPositiveInt(cookingTime)) e.cookingTime = 'Enter whole minutes above 0'
     if (!isPositiveInt(servings)) e.servings = 'Enter a whole number above 0'
     if (calories !== '' && !isPositiveInt(calories)) e.calories = 'Enter a whole number above 0'
@@ -172,6 +182,7 @@ export default function MealForm({ meal, submitting, serverError, onSubmit, onCa
       description: description.trim() || null,
       image_url: imageUrl.trim() || null,
       estimated_cost: Number(estimatedCost),
+      cost_of_food_used: costOfFoodUsed === '' ? null : Number(costOfFoodUsed),
       cooking_time: Number(cookingTime),
       difficulty,
       servings: Number(servings),
@@ -241,13 +252,32 @@ export default function MealForm({ meal, submitting, serverError, onSubmit, onCa
           </div>
         </div>
 
-        <FormField label="Estimated cost (₱)" error={errors.estimatedCost}>
+        <FormField
+          label="Cost to buy (₱, 1 serving)"
+          error={errors.estimatedCost}
+          hint="Whole packs, as in the recipe table's Cost to Buy."
+        >
           <input
             type="number"
             min="0"
             step="0.01"
             value={estimatedCost}
             onChange={(e) => setEstimatedCost(e.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+
+        <FormField
+          label="Cost of food used (₱, 1 serving)"
+          error={errors.costOfFoodUsed}
+          hint="Optional. Used to estimate the cost for more servings."
+        >
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={costOfFoodUsed}
+            onChange={(e) => setCostOfFoodUsed(e.target.value)}
             className={inputClass}
           />
         </FormField>
