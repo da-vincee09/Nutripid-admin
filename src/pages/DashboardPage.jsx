@@ -1,6 +1,7 @@
 import { useIngredients } from '@/features/ingredients/ingredientsApi'
 import { useMeals } from '@/features/meals/mealsApi'
 import { useStats } from '@/features/stats/statsApi'
+import { useSuggestions } from '@/features/suggestions/suggestionsApi'
 import { formatPeso } from '@/lib/format'
 
 const weekLabel = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' })
@@ -79,6 +80,7 @@ export default function DashboardPage() {
   const meals = useMeals()
   const ingredients = useIngredients()
   const stats = useStats()
+  const pendingSuggestions = useSuggestions('pending')
 
   const mealList = meals.data ?? []
   const ingredientList = ingredients.data ?? []
@@ -115,7 +117,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Total ingredients" value={ingredientList.length} />
             <StatCard
               label="Missing a food group"
@@ -124,6 +126,10 @@ export default function DashboardPage() {
             <StatCard
               label="Ingredients without prices"
               value={ingredientList.filter((i) => i.prices.length === 0).length}
+            />
+            <StatCard
+              label="Pending recipe suggestions"
+              value={pendingSuggestions.data?.length ?? '—'}
             />
           </div>
         </>

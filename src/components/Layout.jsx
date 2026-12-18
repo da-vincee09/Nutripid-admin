@@ -7,6 +7,7 @@ const nav = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/meals', label: 'Meals', icon: 'meals' },
   { to: '/ingredients', label: 'Ingredients', icon: 'ingredients' },
+  { to: '/suggestions', label: 'Suggestions', icon: 'meals' },
 ]
 
 const linkClass = ({ isActive }) =>

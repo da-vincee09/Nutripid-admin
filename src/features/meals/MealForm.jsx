@@ -91,13 +91,25 @@ function IngredientRow({ row, units, canRemove, onChange, onRemove }) {
   )
 }
 
-export default function MealForm({ meal, submitting, serverError, onSubmit, onCancel }) {
+// `meal`  = an existing meal being edited.
+// `draft` = optional starting values for a NEW meal (e.g. from a recipe
+//           suggestion): { name, description, image_url, steps: string[] }.
+export default function MealForm({
+  meal,
+  draft,
+  submitting,
+  serverError,
+  onSubmit,
+  onCancel,
+}) {
   const { data: units = [] } = useUnits()
   const { data: ingredientOptions = [] } = useIngredients()
 
-  const [name, setName] = useState(meal?.name ?? '')
-  const [description, setDescription] = useState(meal?.description ?? '')
-  const [imageUrl, setImageUrl] = useState(meal?.image_url ?? '')
+  const [name, setName] = useState(meal?.name ?? draft?.name ?? '')
+  const [description, setDescription] = useState(
+    meal?.description ?? draft?.description ?? '',
+  )
+  const [imageUrl, setImageUrl] = useState(meal?.image_url ?? draft?.image_url ?? '')
   const [uploading, setUploading] = useState(false)
   const [estimatedCost, setEstimatedCost] = useState(
     meal ? String(Number(meal.estimated_cost)) : '',
@@ -126,7 +138,9 @@ export default function MealForm({ meal, submitting, serverError, onSubmit, onCa
       ? [...meal.instructions]
           .sort((a, b) => a.step_number - b.step_number)
           .map((s) => ({ key: nextKey(), text: s.instruction }))
-      : [emptyStep()],
+      : draft?.steps?.length
+        ? draft.steps.map((text) => ({ key: nextKey(), text }))
+        : [emptyStep()],
   )
   const [errors, setErrors] = useState({})
 
