@@ -1,4 +1,4 @@
-# Nutripid Admin
+# Nutripid (Admin)
 
 Admin dashboard for managing Nutripid's meals, ingredients, and user recipe suggestions, and for viewing usage stats. Built with React, Vite, Tailwind CSS, and Supabase Auth.
 
