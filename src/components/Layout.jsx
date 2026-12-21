@@ -10,7 +10,7 @@ const nav = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/meals', label: 'Meals', icon: 'meals' },
   { to: '/ingredients', label: 'Ingredients', icon: 'ingredients' },
-  { to: '/suggestions', label: 'Suggestions', icon: 'meals' },
+  { to: '/suggestions', label: 'Suggestions', icon: 'suggestions' },
 ]
 
 // NavLink passes isActive, so the current page gets the highlighted style.
