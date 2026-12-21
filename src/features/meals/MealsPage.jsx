@@ -13,6 +13,9 @@ import {
 import { capitalize, formatPeso } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
 
+// Admin page for managing meals: search, add, edit and delete. It owns the
+// page state (search text, which dialog is open), while the data and
+// requests come from the hooks in mealsApi.
 export default function MealsPage() {
   const { data: meals = [], isPending, error, refetch } = useMeals()
   const createMeal = useCreateMeal()
@@ -20,11 +23,19 @@ export default function MealsPage() {
   const deleteMeal = useDeleteMeal()
 
   const [search, setSearch] = useState('')
+  // One state for the add/edit modal. meal is null when adding, or the row
+  // being edited.
   const [form, setForm] = useState({ open: false, meal: null })
+  // The meal waiting for delete confirmation, or null when none.
   const [mealToDelete, setMealToDelete] = useState(null)
 
+  // The form shows the loading state and errors of whichever request it is
+  // using: update when editing, create when adding.
   const saveMutation = form.meal ? updateMeal : createMeal
 
+  // Filters by name and sorts A to Z. Recomputed only when the data or the
+  // search text changes. The sort runs on the array returned by filter, so
+  // the cached data itself is not reordered.
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
     return meals
@@ -32,6 +43,8 @@ export default function MealsPage() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [meals, search])
 
+  // Opens the modal to add (no argument) or edit (pass the row). The
+  // mutations are reset first so an old error doesn't show in the new form.
   function openForm(meal = null) {
     createMeal.reset()
     updateMeal.reset()
@@ -42,6 +55,8 @@ export default function MealsPage() {
     setForm({ open: false, meal: null })
   }
 
+  // Saves the form's payload, then closes the modal. mutateAsync throws on
+  // failure, so the modal stays open when the save fails.
   async function handleSubmit(body) {
     try {
       if (form.meal) await updateMeal.mutateAsync({ id: form.meal.id, body })
@@ -52,11 +67,13 @@ export default function MealsPage() {
     }
   }
 
+  // Opens the delete confirmation, clearing any earlier delete error.
   function openDelete(meal) {
     deleteMeal.reset()
     setMealToDelete(meal)
   }
 
+  // Same pattern as handleSubmit: the dialog only closes if the delete worked.
   async function confirmDelete() {
     try {
       await deleteMeal.mutateAsync(mealToDelete.id)
@@ -66,10 +83,13 @@ export default function MealsPage() {
     }
   }
 
+  // Column definitions for DataTable. render builds custom cell content.
   const columns = [
     {
       key: 'name',
       header: 'Meal',
+      // Thumbnail next to the name, with a grey box when there is no image.
+      // The empty alt is intentional, since the name is right beside it.
       render: (meal) => (
         <div className="flex items-center gap-3">
           {meal.image_url ? (
@@ -88,9 +108,12 @@ export default function MealsPage() {
     { key: 'cost', header: 'Cost', render: (m) => formatPeso(m.estimated_cost) },
     { key: 'time', header: 'Time', render: (m) => `${m.cooking_time} min` },
     { key: 'difficulty', header: 'Difficulty', render: (m) => capitalize(m.difficulty) },
+    // Calories are optional, so a dash is shown when missing.
     { key: 'calories', header: 'Calories', render: (m) => m.calories ?? '—' },
+    // Shows how many ingredients, not their names, to keep rows short.
     { key: 'ingredients', header: 'Ingredients', render: (m) => m.ingredients.length },
     {
+      // Not a data field, only a column for the buttons, so it has no header.
       key: 'actions',
       header: '',
       className: 'text-right whitespace-nowrap',
@@ -125,6 +148,7 @@ export default function MealsPage() {
         />
       </div>
 
+      {/* One of three states: failed (with retry), loading, or the table. */}
       <div className="mt-4">
         {error ? (
           <div className="rounded-xl bg-card p-6 text-sm shadow-sm">
@@ -139,11 +163,14 @@ export default function MealsPage() {
           <DataTable
             columns={columns}
             rows={visible}
+            // Tells "nothing matches your search" apart from "no data at all".
             emptyMessage={search ? 'No meals match your search.' : 'No meals yet.'}
           />
         )}
       </div>
 
+      {/* Add/edit modal. The key remounts the form for each meal, so its
+          fields reset instead of keeping the previous values. */}
       <Modal
         open={form.open}
         title={form.meal ? 'Edit meal' : 'Add meal'}
@@ -160,6 +187,7 @@ export default function MealsPage() {
         />
       </Modal>
 
+      {/* Delete confirmation. Open whenever mealToDelete holds a meal. */}
       <ConfirmDialog
         open={Boolean(mealToDelete)}
         title="Delete meal"

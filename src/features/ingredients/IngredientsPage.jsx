@@ -14,12 +14,17 @@ import {
 import { formatPeso } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
 
+// Options for the filter dropdown. The last two help the admin find
+// ingredients that still need data filled in.
 const FILTERS = [
   { value: 'all', label: 'All ingredients' },
   { value: 'no-group', label: 'Missing food group' },
   { value: 'no-price', label: 'No prices' },
 ]
 
+// Admin page for managing ingredients: search, filter, add, edit and
+// delete. It owns the page state (search, filter, which dialog is open),
+// while the data and requests come from the hooks in ingredientsApi.
 export default function IngredientsPage() {
   const { data: ingredients = [], isPending, error, refetch } = useIngredients()
   const createIngredient = useCreateIngredient()
@@ -28,14 +33,22 @@ export default function IngredientsPage() {
 
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
+  // One state for the add/edit modal. ingredient is null when adding, or
+  // the row being edited.
   const [form, setForm] = useState({ open: false, ingredient: null })
+  // The ingredient waiting for delete confirmation, or null when none.
   const [toDelete, setToDelete] = useState(null)
 
+  // The form shows the loading state and errors of whichever request it is
+  // using: update when editing, create when adding.
   const saveMutation = form.ingredient ? updateIngredient : createIngredient
 
+  // Counts for the summary line under the title.
   const missingGroup = ingredients.filter((i) => !i.food_group).length
   const missingPrice = ingredients.filter((i) => i.prices.length === 0).length
 
+  // Applies the search and the filter together. Recomputed only when one of
+  // them or the data changes.
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
     return ingredients.filter((i) => {
@@ -46,6 +59,8 @@ export default function IngredientsPage() {
     })
   }, [ingredients, search, filter])
 
+  // Opens the modal to add (no argument) or edit (pass the row). The
+  // mutations are reset first so an old error doesn't show in the new form.
   function openForm(ingredient = null) {
     createIngredient.reset()
     updateIngredient.reset()
@@ -56,6 +71,8 @@ export default function IngredientsPage() {
     setForm({ open: false, ingredient: null })
   }
 
+  // Saves the form's payload, then closes the modal. mutateAsync throws on
+  // failure, so the modal stays open when the save fails.
   async function handleSubmit(body) {
     try {
       if (form.ingredient) {
@@ -69,11 +86,13 @@ export default function IngredientsPage() {
     }
   }
 
+  // Opens the delete confirmation, clearing any earlier delete error.
   function openDelete(ingredient) {
     deleteIngredient.reset()
     setToDelete(ingredient)
   }
 
+  // Same pattern as handleSubmit: the dialog only closes if the delete worked.
   async function confirmDelete() {
     try {
       await deleteIngredient.mutateAsync(toDelete.id)
@@ -83,11 +102,13 @@ export default function IngredientsPage() {
     }
   }
 
+  // Column definitions for DataTable. render builds custom cell content.
   const columns = [
     { key: 'name', header: 'Ingredient', render: (i) => <span className="font-medium">{i.name}</span> },
     {
       key: 'food_group',
       header: 'Food group',
+      // A red "Missing" badge makes ingredients without a group stand out.
       render: (i) =>
         i.food_group ? (
           <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
@@ -102,6 +123,7 @@ export default function IngredientsPage() {
     {
       key: 'prices',
       header: 'Prices',
+      // Shown like "₱10.00/kg, ₱5.00/pc".
       render: (i) =>
         i.prices.length === 0 ? (
           <span className="text-muted">None</span>
@@ -115,6 +137,7 @@ export default function IngredientsPage() {
       render: (i) => (i.allergen_categories.length ? i.allergen_categories.join(', ') : '—'),
     },
     {
+      // Not a data field, only a column for the buttons, so it has no header.
       key: 'actions',
       header: '',
       className: 'text-right whitespace-nowrap',
@@ -138,6 +161,7 @@ export default function IngredientsPage() {
         <Button onClick={() => openForm()}>Add ingredient</Button>
       </div>
 
+      {/* Summary counts, hidden until the data has loaded successfully. */}
       {!isPending && !error && (
         <p className="mt-1 text-sm text-muted">
           {ingredients.length} ingredients · {missingGroup} missing a food group ·{' '}
@@ -168,6 +192,7 @@ export default function IngredientsPage() {
         </select>
       </div>
 
+      {/* One of three states: failed (with retry), loading, or the table. */}
       <div className="mt-4">
         {error ? (
           <div className="rounded-xl bg-card p-6 text-sm shadow-sm">
@@ -182,6 +207,7 @@ export default function IngredientsPage() {
           <DataTable
             columns={columns}
             rows={visible}
+            // Tells "nothing matches your search" apart from "no data at all".
             emptyMessage={
               search || filter !== 'all' ? 'No ingredients match.' : 'No ingredients yet.'
             }
@@ -189,6 +215,8 @@ export default function IngredientsPage() {
         )}
       </div>
 
+      {/* Add/edit modal. The key remounts the form for each ingredient, so
+          its fields reset instead of keeping the previous values. */}
       <Modal
         open={form.open}
         title={form.ingredient ? 'Edit ingredient' : 'Add ingredient'}
@@ -205,6 +233,7 @@ export default function IngredientsPage() {
         />
       </Modal>
 
+      {/* Delete confirmation. Open whenever toDelete holds an ingredient. */}
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete ingredient"

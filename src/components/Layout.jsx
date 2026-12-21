@@ -3,6 +3,9 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '@/auth/auth-context'
 import Icon from '@/components/Icon'
 
+// Sidebar links shown under "Manage". Add an entry here to add a page link.
+// end: true makes the link active only on the exact path, otherwise "/"
+// would stay highlighted on every page.
 const nav = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/meals', label: 'Meals', icon: 'meals' },
@@ -10,6 +13,8 @@ const nav = [
   { to: '/suggestions', label: 'Suggestions', icon: 'meals' },
 ]
 
+// NavLink passes isActive, so the current page gets the highlighted style.
+// The transparent border on inactive links keeps all links the same size.
 const linkClass = ({ isActive }) =>
   `flex items-center gap-3 border-l-2 px-3 py-2 text-sm font-medium transition-colors ${
     isActive
@@ -17,6 +22,7 @@ const linkClass = ({ isActive }) =>
       : 'border-transparent text-muted hover:bg-ink/5 hover:text-ink'
   }`
 
+// Logo square and app name. Used in both the mobile top bar and the sidebar.
 function Brand() {
   return (
     <div className="flex items-center gap-2.5">
@@ -29,14 +35,19 @@ function Brand() {
   )
 }
 
+// Shell shared by every admin page: a sidebar on desktop, and a top bar
+// with a slide-in sidebar on mobile. The current page is rendered in
+// <Outlet />. Assumes it sits inside RequireAdmin, so user is never null.
 export default function Layout() {
   const { user, signOut } = useAuth()
+  // Whether the mobile sidebar is open. Has no effect on desktop.
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
 
   return (
     <div className="min-h-screen bg-surface md:flex">
-      {/* Mobile top bar */}
+      {/* Mobile top bar: hidden from the md breakpoint up, where the
+          sidebar is always visible. */}
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-muted/20 bg-card px-4 py-3 md:hidden">
         <button
           type="button"
@@ -49,10 +60,14 @@ export default function Layout() {
         <Brand />
       </header>
 
+      {/* Dark backdrop behind the open mobile sidebar. Tapping it closes
+          the sidebar. */}
       {open && (
         <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={close} />
       )}
 
+      {/* On mobile the sidebar slides in and out over the page. From md up
+          it is sticky and always shown, so the open state is ignored. */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-muted/20 bg-card transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
@@ -75,6 +90,7 @@ export default function Layout() {
         </p>
         <nav className="flex flex-col">
           {nav.map((item) => (
+            // Closes the mobile sidebar after a link is tapped.
             <NavLink
               key={item.to}
               to={item.to}
@@ -88,6 +104,8 @@ export default function Layout() {
           ))}
         </nav>
 
+        {/* mt-auto pushes this block to the bottom of the sidebar:
+            settings link, then who is signed in and the sign out button. */}
         <div className="mt-auto border-t border-muted/20">
           <NavLink to="/settings" onClick={close} className={linkClass}>
             <Icon name="settings" />
@@ -95,6 +113,8 @@ export default function Layout() {
           </NavLink>
 
           <div className="flex items-center gap-2 border-t border-muted/20 px-4 py-3">
+            {/* min-w-0 lets a long email be cut off with an ellipsis
+                instead of stretching the sidebar. */}
             <div className="min-w-0 flex-1">
               <p className="text-[11px] text-muted">Signed in as</p>
               <p className="truncate text-sm text-ink">{user.email}</p>
@@ -112,6 +132,8 @@ export default function Layout() {
         </div>
       </aside>
 
+      {/* The page content. min-w-0 stops wide tables from pushing the
+          layout wider than the screen. */}
       <main className="min-w-0 flex-1 p-5 md:p-8">
         <div className="mx-auto max-w-6xl">
           <Outlet />

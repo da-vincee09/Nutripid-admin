@@ -10,11 +10,15 @@ import { inputClass } from '@/lib/styles'
 // Must match the MealDifficulty enum on the backend.
 const DIFFICULTIES = ['easy', 'medium', 'hard']
 
+// Links the ingredient inputs to the shared <datalist> of suggestions.
 const INGREDIENT_LIST_ID = 'meal-ingredient-options'
 
+// Gives each ingredient and step row a stable key. Rows can be removed or
+// reordered, so the array index can't be used as the React key.
 let keyCounter = 0
 const nextKey = () => `row-${++keyCounter}`
 
+// Blank rows used when the form starts empty or the admin adds a row.
 const emptyIngredient = () => ({
   key: nextKey(),
   ingredient: '',
@@ -24,16 +28,24 @@ const emptyIngredient = () => ({
 })
 const emptyStep = () => ({ key: nextKey(), text: '' })
 
+// True for whole numbers above 0. Used for minutes, servings and calories.
 const isPositiveInt = (value) =>
   Number.isInteger(Number(value)) && Number(value) > 0
 
+// One editable ingredient row: name, quantity, unit, optional flag, remove.
+// It holds no state, so the form passes in the row and gets changes back
+// through onChange (only the changed fields).
 function IngredientRow({ row, units, canRemove, onChange, onRemove }) {
+  // If a saved unit is no longer in the units list, it is added back so the
+  // dropdown doesn't silently show it as empty.
   const unitOptions =
     row.unit && !units.includes(row.unit) ? [row.unit, ...units] : units
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="min-w-40 flex-1">
+        {/* The list attribute gives autocomplete suggestions from the
+            shared datalist, but the admin can still type anything. */}
         <input
           list={INGREDIENT_LIST_ID}
           value={row.ingredient}
@@ -78,6 +90,8 @@ function IngredientRow({ row, units, canRemove, onChange, onRemove }) {
         Optional
       </label>
 
+      {/* The last remaining row can't be removed, so a meal always has at
+          least one ingredient row. */}
       <Button
         variant="ghost"
         className="text-danger"
@@ -91,29 +105,43 @@ function IngredientRow({ row, units, canRemove, onChange, onRemove }) {
   )
 }
 
+// Form for creating or editing a meal: details, image, costs, ingredients
+// and steps. The parent owns the request, so this only collects and
+// validates input, then calls onSubmit with the payload the API expects.
+//
 // `meal`  = an existing meal being edited.
 // `draft` = optional starting values for a NEW meal (e.g. from a recipe
 //           suggestion): { name, description, image_url, steps: string[] }.
 export default function MealForm({
   meal,
   draft,
+  // True while the parent is saving, to disable the buttons.
   submitting,
+  // Error text from a failed save, shown at the top of the form.
   serverError,
   onSubmit,
   onCancel,
 }) {
+  // Unit names for the dropdowns, and existing ingredients for the
+  // autocomplete list.
   const { data: units = [] } = useUnits()
   const { data: ingredientOptions = [] } = useIngredients()
 
+  // Every field starts from the meal when editing, then from the draft when
+  // creating from a suggestion, then empty. Numbers are kept as strings
+  // while typing and converted on submit.
   const [name, setName] = useState(meal?.name ?? draft?.name ?? '')
   const [description, setDescription] = useState(
     meal?.description ?? draft?.description ?? '',
   )
   const [imageUrl, setImageUrl] = useState(meal?.image_url ?? draft?.image_url ?? '')
+  // True while MealImageField is uploading, so saving is blocked until the
+  // image URL is final.
   const [uploading, setUploading] = useState(false)
   const [estimatedCost, setEstimatedCost] = useState(
     meal ? String(Number(meal.estimated_cost)) : '',
   )
+  // Optional, so a missing value stays an empty string instead of "0".
   const [costOfFoodUsed, setCostOfFoodUsed] = useState(
     meal?.cost_of_food_used != null ? String(Number(meal.cost_of_food_used)) : '',
   )
@@ -122,6 +150,7 @@ export default function MealForm({
   const [servings, setServings] = useState(meal ? String(meal.servings) : '1')
   const [calories, setCalories] = useState(meal?.calories != null ? String(meal.calories) : '')
 
+  // The function form of useState runs the mapping only once.
   const [ingredients, setIngredients] = useState(() =>
     meal
       ? meal.ingredients.map((i) => ({
@@ -133,6 +162,8 @@ export default function MealForm({
         }))
       : [emptyIngredient()],
   )
+  // Steps come from the meal (sorted by step number), else from the draft,
+  // else one empty step.
   const [steps, setSteps] = useState(() =>
     meal
       ? [...meal.instructions]
@@ -142,12 +173,15 @@ export default function MealForm({
         ? draft.steps.map((text) => ({ key: nextKey(), text }))
         : [emptyStep()],
   )
+  // Validation messages by field, set when the admin tries to submit.
   const [errors, setErrors] = useState({})
 
+  // Changes some fields of one ingredient row, found by its key.
   function updateIngredient(key, changes) {
     setIngredients((rows) => rows.map((r) => (r.key === key ? { ...r, ...changes } : r)))
   }
 
+  // Swaps a step with its neighbor. direction is -1 (up) or 1 (down).
   function moveStep(index, direction) {
     setSteps((rows) => {
       const target = index + direction
@@ -158,10 +192,13 @@ export default function MealForm({
     })
   }
 
+  // Returns an object of error messages by field. Empty means valid.
   function validate() {
     const e = {}
     if (!name.trim()) e.name = 'Required'
     if (!(Number(estimatedCost) > 0)) e.estimatedCost = 'Enter a cost above 0'
+    // Optional, but if filled it must be valid and not exceed the cost to
+    // buy (food used from a pack can't cost more than the whole pack).
     if (costOfFoodUsed !== '') {
       if (!(Number(costOfFoodUsed) > 0)) {
         e.costOfFoodUsed = 'Enter a cost above 0, or leave it empty'
@@ -172,6 +209,7 @@ export default function MealForm({
     if (!isPositiveInt(cookingTime)) e.cookingTime = 'Enter whole minutes above 0'
     if (!isPositiveInt(servings)) e.servings = 'Enter a whole number above 0'
     if (calories !== '' && !isPositiveInt(calories)) e.calories = 'Enter a whole number above 0'
+    // One message for the whole list, shown under the ingredient rows.
     if (
       ingredients.some(
         (i) => !i.ingredient.trim() || !(Number(i.quantity) > 0) || !i.unit,
@@ -189,8 +227,11 @@ export default function MealForm({
     event.preventDefault()
     const found = validate()
     setErrors(found)
+    // Stops here and shows the messages if anything failed.
     if (Object.keys(found).length > 0) return
 
+    // Converts the form state into the shape the backend expects. Empty
+    // optional fields are sent as null.
     onSubmit({
       name: name.trim(),
       description: description.trim() || null,
@@ -243,6 +284,8 @@ export default function MealForm({
           </FormField>
         </div>
 
+        {/* Image: upload a file, or paste a URL. Both write to the same
+            imageUrl state, so whichever was used last wins. */}
         <div className="sm:col-span-2">
           <MealImageField
             value={imageUrl}
@@ -384,6 +427,9 @@ export default function MealForm({
         </Button>
       </section>
 
+      {/* Steps: the order here is the order saved. The numbers are the
+          position in the list, so they update when a step moves or is
+          removed. */}
       <section>
         <h3 className="text-sm font-semibold text-ink">Steps</h3>
         <div className="mt-3 space-y-2">
@@ -405,6 +451,8 @@ export default function MealForm({
                 className={inputClass}
               />
               <div className="flex shrink-0 gap-1">
+                {/* The first step can't move up, and the last can't move
+                    down. At least one step must remain. */}
                 <Button
                   variant="ghost"
                   disabled={index === 0}
@@ -450,6 +498,8 @@ export default function MealForm({
         <Button variant="ghost" onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
+        {/* Disabled while an image is uploading, so the meal isn't saved
+            with the old or an empty image URL. */}
         <Button type="submit" disabled={submitting || uploading}>
           {submitting ? 'Saving...' : meal ? 'Save changes' : 'Create meal'}
         </Button>

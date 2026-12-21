@@ -6,22 +6,37 @@ import { useAllergenCategories } from '@/features/ingredients/ingredientsApi'
 import { useUnits } from '@/features/meals/mealsApi'
 import { inputClass } from '@/lib/styles'
 
+// Gives each price row a stable key. Rows can be removed from the middle,
+// so the array index can't be used as the React key.
 let keyCounter = 0
 const nextKey = () => `price-${++keyCounter}`
 
+// Form for creating or editing an ingredient: name, food group, prices per
+// unit, and allergen categories. Pass `ingredient` to edit, or leave it out
+// to create. The parent owns the request, so this only collects and
+// validates input, then calls onSubmit with the payload the API expects.
 export default function IngredientForm({
   ingredient,
+  // True while the parent is saving, to disable the buttons.
   submitting,
+  // Error text from a failed save, shown at the top of the form.
   serverError,
   onSubmit,
   onCancel,
 }) {
+  // Unit names for the price dropdowns, shared with the meals feature so
+  // both use the same units.
   const { data: units = [] } = useUnits()
+  // Categories that already exist on other ingredients.
   const { data: knownCategories = [], isPending: categoriesLoading } =
     useAllergenCategories()
 
+  // Every field starts from the existing ingredient when editing, or empty
+  // when creating.
   const [name, setName] = useState(ingredient?.name ?? '')
   const [foodGroup, setFoodGroup] = useState(ingredient?.food_group ?? '')
+  // Prices are kept as strings while typing, and converted to numbers on
+  // submit. The function form of useState runs the mapping only once.
   const [prices, setPrices] = useState(() =>
     (ingredient?.prices ?? []).map((p) => ({
       key: nextKey(),
@@ -29,11 +44,16 @@ export default function IngredientForm({
       price: String(Number(p.price_per_unit)),
     })),
   )
+  // Categories ticked for this ingredient.
   const [selected, setSelected] = useState(ingredient?.allergen_categories ?? [])
   const [extra, setExtra] = useState([]) // categories typed in this session
   const [newCategory, setNewCategory] = useState('')
+  // Validation messages by field, set when the user tries to submit.
   const [errors, setErrors] = useState({})
 
+  // Checkbox list: existing categories, plus anything already selected, plus
+  // new ones typed here. The Set removes duplicates, and the list is sorted
+  // so the order doesn't jump around.
   const categoryOptions = useMemo(
     () =>
       [...new Set([...knownCategories, ...selected, ...extra])].sort((a, b) =>
@@ -42,15 +62,19 @@ export default function IngredientForm({
     [knownCategories, selected, extra],
   )
 
+  // Ticks the category if it is off, and unticks it if it is on.
   function toggleCategory(category) {
     setSelected((list) =>
       list.includes(category) ? list.filter((c) => c !== category) : [...list, category],
     )
   }
 
+  // Adds a category typed by the admin and ticks it right away.
   function addCategory() {
     const value = newCategory.trim()
     if (!value) return
+    // Matches ignoring case, so typing "dairy" reuses "Dairy" instead of
+    // creating a near-duplicate.
     const existing = categoryOptions.find((c) => c.toLowerCase() === value.toLowerCase())
     const category = existing ?? value
     if (!existing) setExtra((list) => [...list, category])
@@ -58,6 +82,7 @@ export default function IngredientForm({
     setNewCategory('')
   }
 
+  // Changes one field of one price row, found by its key.
   function updatePrice(key, changes) {
     setPrices((rows) => rows.map((r) => (r.key === key ? { ...r, ...changes } : r)))
   }
@@ -65,21 +90,27 @@ export default function IngredientForm({
   function handleSubmit(event) {
     event.preventDefault()
 
+    // Rows the admin never touched are ignored instead of flagged, so an
+    // empty row left on screen doesn't block saving.
     const filled = prices.filter((p) => p.unit || p.price !== '')
     const found = {}
     if (!name.trim()) found.name = 'Required'
     if (!foodGroup) {
       found.foodGroup = 'Pick a food group. Ingredients without one are skipped in nutrition checks.'
     }
+    // Half-filled rows come first, then duplicate units, so only one price
+    // message shows at a time.
     if (filled.some((p) => !p.unit || !(Number(p.price) > 0))) {
       found.prices = 'Each price needs a unit and an amount above 0.'
     } else if (new Set(filled.map((p) => p.unit)).size !== filled.length) {
       found.prices = 'Each unit can only have one price.'
     }
 
+    // Stops here and shows the messages if anything failed.
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
+    // Converts the form state into the shape the backend expects.
     onSubmit({
       name: name.trim(),
       food_group: foodGroup,
@@ -122,6 +153,7 @@ export default function IngredientForm({
         </FormField>
       </div>
 
+      {/* Prices: one row per unit, used for the grocery cost estimates. */}
       <section>
         <h3 className="text-sm font-semibold text-ink">Prices</h3>
         <p className="mt-1 text-xs text-muted">
@@ -130,6 +162,8 @@ export default function IngredientForm({
         <div className="mt-3 space-y-2">
           {prices.length === 0 && <p className="text-sm text-muted">No prices yet.</p>}
           {prices.map((row) => {
+            // If a saved unit is no longer in the units list, it is added
+            // back so the dropdown doesn't silently show it as empty.
             const unitOptions =
               row.unit && !units.includes(row.unit) ? [row.unit, ...units] : units
             return (
@@ -170,6 +204,7 @@ export default function IngredientForm({
           })}
         </div>
         {errors.prices && <p className="mt-2 text-xs text-danger">{errors.prices}</p>}
+        {/* Adds an empty row, which is ignored on submit if left blank. */}
         <Button
           variant="secondary"
           className="mt-3"
@@ -181,6 +216,8 @@ export default function IngredientForm({
         </Button>
       </section>
 
+      {/* Allergen categories: tick existing ones or add a new one. The meal
+          recommendations use these to hide meals from users who avoid them. */}
       <section>
         <h3 className="text-sm font-semibold text-ink">Allergen categories</h3>
         <p className="mt-1 text-xs text-muted">
@@ -211,6 +248,8 @@ export default function IngredientForm({
           <input
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
+            // Enter adds the category. preventDefault stops it from
+            // submitting the whole form.
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -232,6 +271,7 @@ export default function IngredientForm({
         <Button variant="ghost" onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
+        {/* The label changes with the mode: creating or editing. */}
         <Button type="submit" disabled={submitting}>
           {submitting ? 'Saving...' : ingredient ? 'Save changes' : 'Create ingredient'}
         </Button>

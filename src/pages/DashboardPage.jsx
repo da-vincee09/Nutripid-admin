@@ -4,8 +4,11 @@ import { useStats } from '@/features/stats/statsApi'
 import { useSuggestions } from '@/features/suggestions/suggestionsApi'
 import { formatPeso } from '@/lib/format'
 
+// Formats dates like "Jan 5". Created once and reused, since building a
+// formatter on every render is wasteful.
 const weekLabel = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' })
 
+// One number with a label, used for every figure on the dashboard.
 function StatCard({ label, value }) {
   return (
     <div className="rounded-xl border border-muted/20 bg-card p-5">
@@ -15,10 +18,13 @@ function StatCard({ label, value }) {
   )
 }
 
+// Heading that separates the Catalog and Usage sections.
 function SectionTitle({ children }) {
   return <h2 className="mt-8 text-lg font-semibold text-ink">{children}</h2>
 }
 
+// Ranked list of meals with a count beside each (for example favorites).
+// The backend already sends the list sorted, so this only displays it.
 function TopMeals({ title, meals, emptyText }) {
   return (
     <div className="rounded-xl border border-muted/20 bg-card p-5">
@@ -29,6 +35,8 @@ function TopMeals({ title, meals, emptyText }) {
         <ol className="mt-3 space-y-2">
           {meals.map((meal, index) => (
             <li key={meal.meal_id} className="flex items-center justify-between gap-3 text-sm">
+              {/* truncate cuts long names with an ellipsis, and shrink-0 on
+                  the count keeps it from being squeezed. */}
               <span className="truncate text-ink">
                 {index + 1}. {meal.name}
               </span>
@@ -41,7 +49,11 @@ function TopMeals({ title, meals, emptyText }) {
   )
 }
 
+// Simple bar chart built with plain divs, one bar per week, so no chart
+// library is needed. points look like { week_start: '2026-01-05', count: 3 }.
 function WeeklyBars({ title, points }) {
+  // The tallest bar sets the scale. Math.max(1, ...) avoids dividing by
+  // zero when every count is 0.
   const max = Math.max(1, ...points.map((p) => p.count))
 
   return (
@@ -53,9 +65,14 @@ function WeeklyBars({ title, points }) {
           <div
             key={point.week_start}
             className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+            // Hovering a bar shows the full week and count. T00:00:00 makes
+            // the date parse as local time, so it doesn't shift a day.
             title={`Week of ${weekLabel.format(new Date(`${point.week_start}T00:00:00`))}: ${point.count}`}
           >
             <span className="text-xs text-muted">{point.count}</span>
+            {/* Height is a share of 80% so the tallest bar leaves room for
+                the number above it. Empty weeks get a thin grey stub, and
+                small counts get a minimum height so they stay visible. */}
             <div
               className={`w-full rounded-t ${point.count ? 'bg-brand' : 'bg-muted/30'}`}
               style={{ height: `${(point.count / max) * 80}%`, minHeight: point.count ? 4 : 2 }}
@@ -64,6 +81,8 @@ function WeeklyBars({ title, points }) {
         ))}
       </div>
 
+      {/* Week labels in their own row, so they line up with the bars above
+          (both rows use equal-width flex columns with the same gap). */}
       <div className="mt-2 flex gap-2">
         {points.map((point) => (
           <span key={point.week_start} className="flex-1 text-center text-xs text-muted">
@@ -76,15 +95,21 @@ function WeeklyBars({ title, points }) {
   )
 }
 
+// Admin home page with two sections. Catalog is calculated in the browser
+// from the meals and ingredients lists. Usage comes ready-made from the
+// backend's /admin/stats endpoint.
 export default function DashboardPage() {
   const meals = useMeals()
   const ingredients = useIngredients()
   const stats = useStats()
+  // Reuses the same hook as the Suggestions page, filtered to pending.
   const pendingSuggestions = useSuggestions('pending')
 
+  // Fall back to empty lists so the math below works while data is loading.
   const mealList = meals.data ?? []
   const ingredientList = ingredients.data ?? []
 
+  // Averages are guarded against dividing by zero when there are no meals.
   const total = mealList.length
   const avgCost = total
     ? mealList.reduce((sum, m) => sum + Number(m.estimated_cost), 0) / total
@@ -93,6 +118,7 @@ export default function DashboardPage() {
     ? Math.round(mealList.reduce((sum, m) => sum + m.cooking_time, 0) / total)
     : 0
 
+  // The Catalog section waits for both lists, and shows the first error.
   const catalogError = meals.error ?? ingredients.error
   const catalogLoading = meals.isPending || ingredients.isPending
 
@@ -100,6 +126,9 @@ export default function DashboardPage() {
     <div>
       <h1 className="text-2xl font-semibold text-ink">Dashboard</h1>
 
+      {/* Catalog: one of three states, failed, loading, or the cards. The
+          Usage section below has its own states, so one failing doesn't
+          hide the other. */}
       <SectionTitle>Catalog</SectionTitle>
       {catalogError ? (
         <p className="mt-3 text-sm text-danger">{catalogError.message}</p>
@@ -117,6 +146,8 @@ export default function DashboardPage() {
             />
           </div>
 
+          {/* The last three cards are data-quality counts, pointing at
+              ingredients that still need work. */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Total ingredients" value={ingredientList.length} />
             <StatCard
@@ -127,6 +158,7 @@ export default function DashboardPage() {
               label="Ingredients without prices"
               value={ingredientList.filter((i) => i.prices.length === 0).length}
             />
+            {/* A dash is shown until the suggestions have loaded. */}
             <StatCard
               label="Pending recipe suggestions"
               value={pendingSuggestions.data?.length ?? '—'}
@@ -135,6 +167,7 @@ export default function DashboardPage() {
         </>
       )}
 
+      {/* Usage: how people use the app, from the backend's stats endpoint. */}
       <SectionTitle>Usage</SectionTitle>
       {stats.error ? (
         <p className="mt-3 text-sm text-danger">{stats.error.message}</p>

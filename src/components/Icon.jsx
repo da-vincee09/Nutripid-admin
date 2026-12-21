@@ -1,3 +1,7 @@
+// SVG drawing for each icon, keyed by the name passed to <Icon name="..." />.
+// Every icon is drawn on a 24x24 grid, as outline strokes only. The shared
+// stroke settings live on the <svg> in the component below, so each entry
+// here is just the shapes. Add a new entry here to add a new icon.
 const paths = {
   dashboard: (
     <>
@@ -19,6 +23,7 @@ const paths = {
       <circle cx="18" cy="18" r="2" />
     </>
   ),
+  // sun, moon and system are the three options of the theme switcher.
   sun: (
     <>
       <circle cx="12" cy="12" r="4" />
@@ -32,9 +37,11 @@ const paths = {
       <path d="M8 20h8M12 16v4" />
     </>
   ),
+  // menu and close are the open and close buttons for the mobile sidebar.
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
+  // eye and eyeOff are for showing and hiding a password.
   eye: (
     <>
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
@@ -49,16 +56,22 @@ const paths = {
   ),
 }
 
+// Small inline icon. Pass a name from the list above, and size it with a
+// Tailwind class through className (for example "size-6").
 export default function Icon({ name, className = 'size-4.5' }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
+      // currentColor makes the icon take the text color of its parent, so
+      // it follows hover states and the light and dark themes automatically.
       stroke="currentColor"
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
+      // Hidden from screen readers because icons here sit next to text or
+      // inside buttons that have their own label.
       aria-hidden="true"
     >
       {paths[name]}
